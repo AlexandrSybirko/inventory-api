@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { products } from "../db/schema.js";
+import { movements, products } from "../db/schema.js";
 
 // Full paths, mounted at "/" (see src/auth/routes.ts).
 export const productsRouter = Router();
@@ -50,4 +50,51 @@ productsRouter.get("/products/:id", (req, res) => {
     return;
   }
   res.json(product);
+});
+
+productsRouter.patch("/products/:id", (req, res) => {
+  const id = Number(req.params.id);
+  const existing = Number.isInteger(id)
+    ? db.select().from(products).where(eq(products.id, id)).get()
+    : undefined;
+  if (!existing) {
+    res.status(404).json({ error: "product not found" });
+    return;
+  }
+
+  const body = req.body ?? {};
+  const keys = Object.keys(body);
+  const changes: { name?: string; unit?: string } = {};
+  const name = "name" in body ? text(body.name, 1, 200, true) : undefined;
+  const unit = "unit" in body ? text(body.unit, 1, 20, false) : undefined;
+  if (
+    keys.length === 0 ||
+    keys.some((k) => k !== "name" && k !== "unit") ||
+    name === null ||
+    unit === null
+  ) {
+    res.status(400).json({ error: "invalid product" });
+    return;
+  }
+  if (name !== undefined) changes.name = name;
+  if (unit !== undefined) changes.unit = unit;
+
+  // Check and update in one transaction so a concurrent Movement cannot slip in between.
+  const updated = db.transaction((tx) => {
+    if (changes.unit !== undefined && changes.unit !== existing.unit) {
+      const hasMovement = tx
+        .select({ id: movements.id })
+        .from(movements)
+        .where(eq(movements.productId, id))
+        .limit(1)
+        .get();
+      if (hasMovement) return null;
+    }
+    return tx.update(products).set(changes).where(eq(products.id, id)).returning().get();
+  });
+  if (!updated) {
+    res.status(409).json({ error: "unit cannot change once the product has movements" });
+    return;
+  }
+  res.json(updated);
 });

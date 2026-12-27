@@ -18,6 +18,7 @@ async function loggedIn() {
   return {
     post: (path: string) => request(app).post(path).set("Cookie", cookie),
     get: (path: string) => request(app).get(path).set("Cookie", cookie),
+    patch: (path: string) => request(app).patch(path).set("Cookie", cookie),
   };
 }
 
@@ -103,5 +104,75 @@ describe("GET /products/:id", () => {
 
   it("gives 401 without a Session", async () => {
     expect((await request(app).get("/products/1")).status).toBe(401);
+  });
+});
+
+describe("PATCH /products/:id", () => {
+  async function setup() {
+    const api = await loggedIn();
+    const created = (await api.post("/products").send(valid)).body;
+    return { api, created };
+  }
+
+  it("renames a Product and changes its Unit when it has no Movements", async () => {
+    const { api, created } = await setup();
+    const res = await api.patch(`/products/${created.id}`).send({ name: "  Big bolt ", unit: "kg" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...created, name: "Big bolt", unit: "kg" });
+    expect((await api.get(`/products/${created.id}`)).body).toEqual(res.body);
+  });
+
+  it.each([
+    ["empty name", { name: "  " }],
+    ["name over 200", { name: "a".repeat(201) }],
+    ["non-string name", { name: 5 }],
+    ["empty unit", { unit: "" }],
+    ["unit over 20", { unit: "u".repeat(21) }],
+    ["a SKU", { name: "X", sku: "NEW-1" }],
+    ["only a SKU", { sku: "BLT-1" }],
+    ["an empty body", {}],
+    ["an unknown field", { colour: "red" }],
+  ])("gives 400 for %s and changes nothing", async (_label, body) => {
+    const { api, created } = await setup();
+    expect((await api.patch(`/products/${created.id}`).send(body)).status).toBe(400);
+    expect((await api.get(`/products/${created.id}`)).body).toEqual(created);
+  });
+
+  it("gives 400 for a missing body", async () => {
+    const { api, created } = await setup();
+    expect((await api.patch(`/products/${created.id}`)).status).toBe(400);
+  });
+
+  it("gives 409 when changing the Unit of a Product with Movements, changing nothing", async () => {
+    const { api, created } = await setup();
+    await api.post(`/products/${created.id}/receipts`).send({ quantity: 5 });
+    const res = await api.patch(`/products/${created.id}`).send({ name: "Renamed", unit: "kg" });
+    expect(res.status).toBe(409);
+    expect((await api.get(`/products/${created.id}`)).body).toEqual(created);
+  });
+
+  it("renames a Product with Movements without touching Movements or Stock", async () => {
+    const { api, created } = await setup();
+    await api.post(`/products/${created.id}/receipts`).send({ quantity: 5 });
+    const movementsBefore = (await api.get(`/products/${created.id}/movements`)).body;
+    const quantityOf = async () =>
+      (await api.get("/stock")).body.find((r: any) => r.productId === created.id).quantity;
+    const stockBefore = await quantityOf();
+
+    const res = await api.patch(`/products/${created.id}`).send({ name: "Renamed", unit: "pcs" });
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe("Renamed");
+    expect((await api.get(`/products/${created.id}/movements`)).body).toEqual(movementsBefore);
+    expect(await quantityOf()).toEqual(stockBefore);
+  });
+
+  it("gives 404 for an unknown or malformed id", async () => {
+    const { api } = await setup();
+    expect((await api.patch("/products/9999").send({ name: "X" })).status).toBe(404);
+    expect((await api.patch("/products/abc").send({ name: "X" })).status).toBe(404);
+  });
+
+  it("gives 401 without a Session", async () => {
+    expect((await request(app).patch("/products/1").send({ name: "X" })).status).toBe(401);
   });
 });
