@@ -1,0 +1,3 @@
+# Stock is derived from an append-only Movement log
+
+Stock is not stored as a field on the Product; it is always computed as the sum of Receipts minus the sum of Write-offs. Movements are never updated or deleted, and a mistake is fixed by a new opposite Movement. This way Stock and history cannot disagree, and the history always shows who did what. The alternative, a stored balance with editable records, was rejected because the two can drift apart and edits would erase the audit trail. Consequence: there is no "undo" or "edit Movement" endpoint, and no opening balance on Product creation; initial quantity is entered as a normal Receipt.

@@ -1,0 +1,3 @@
+# Quantities are stored as integer thousandths; the Stock check runs in the insert transaction
+
+Quantities may be fractional (for example 2.5 kg) with at most 3 decimal places. The API uses plain JSON numbers, but the database stores integer thousandths, so sums never suffer floating-point error. A Write-off checks the current Stock and inserts the Movement in one SQLite transaction, so two concurrent Write-offs cannot together push Stock below zero. A Write-off larger than Stock is rejected with 409 and nothing is recorded. Consequence: the precision limit (3 decimals) is part of the API contract and changing it later needs a data migration.
