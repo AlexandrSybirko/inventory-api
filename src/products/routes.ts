@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { movements, products } from "../db/schema.js";
 
@@ -15,7 +15,10 @@ function text(value: unknown, min: number, max: number, trim: boolean): string |
 productsRouter.post("/products", (req, res) => {
   const body = req.body ?? {};
   const name = text(body.name, 1, 200, true);
-  const sku = text(body.sku, 1, Number.MAX_SAFE_INTEGER, true);
+  // SKUs are stored normalized (trimmed, lower case) because SQLite's lower() only
+  // folds ASCII, so the DB alone cannot detect "АБ-1" vs "аб-1".
+  const rawSku = text(body.sku, 1, Number.MAX_SAFE_INTEGER, true);
+  const sku = rawSku === null ? null : rawSku.toLowerCase();
   const unit = text(body.unit, 1, 20, false);
   if (name === null || sku === null || unit === null) {
     res.status(400).json({ error: "invalid product" });
@@ -25,15 +28,23 @@ productsRouter.post("/products", (req, res) => {
   const duplicate = db
     .select({ id: products.id })
     .from(products)
-    .where(sql`lower(${products.sku}) = ${sku.toLowerCase()}`)
+    .where(eq(products.sku, sku))
     .get();
   if (duplicate) {
     res.status(409).json({ error: "sku already exists" });
     return;
   }
 
-  const [created] = db.insert(products).values({ name, sku, unit }).returning().all();
-  res.status(201).json(created);
+  try {
+    const [created] = db.insert(products).values({ name, sku, unit }).returning().all();
+    res.status(201).json(created);
+  } catch (err) {
+    if (err instanceof Error && "code" in err && String(err.code).startsWith("SQLITE_CONSTRAINT")) {
+      res.status(409).json({ error: "sku already exists" });
+      return;
+    }
+    throw err;
+  }
 });
 
 productsRouter.get("/products", (_req, res) => {

@@ -26,7 +26,7 @@ export const products = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
-    // Stored as entered (trimmed); unique ignoring case via the index below.
+    // Stored normalized (trimmed, lower case) by the API; the index is a safety net.
     sku: text("sku").notNull(),
     unit: text("unit").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })

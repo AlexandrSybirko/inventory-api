@@ -18,7 +18,7 @@ An item the warehouse keeps track of. Has a name, a SKU and a Unit. Never delete
 
 ## SKU
 
-The unique code of a Product, compared ignoring case and surrounding spaces. Fixed when the Product is created. _Avoid_: Article number, Code.
+The unique code of a Product, compared ignoring case and surrounding spaces (including Cyrillic); stored trimmed and in lower case. Fixed when the Product is created. _Avoid_: Article number, Code.
 
 ## Unit
 

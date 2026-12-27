@@ -30,7 +30,7 @@ describe("POST /products", () => {
     const res = await api.post("/products").send({ name: "  Bolt  ", sku: " BLT-1 ", unit: "pcs" });
 
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ name: "Bolt", sku: "BLT-1", unit: "pcs" });
+    expect(res.body).toMatchObject({ name: "Bolt", sku: "blt-1", unit: "pcs" });
     expect(typeof res.body.id).toBe("number");
   });
 
@@ -65,6 +65,14 @@ describe("POST /products", () => {
     expect((await api.get("/products")).body).toHaveLength(1);
   });
 
+  it("gives 409, not 500, for a duplicate Cyrillic SKU in a different case", async () => {
+    const api = await loggedIn();
+    expect((await api.post("/products").send({ ...valid, sku: "АБ-1" })).status).toBe(201);
+    const res = await api.post("/products").send({ ...valid, name: "Other", sku: " аб-1 " });
+    expect(res.status).toBe(409);
+    expect((await api.get("/products")).body).toHaveLength(1);
+  });
+
   it("gives 401 without a Session", async () => {
     expect((await request(app).post("/products").send(valid)).status).toBe(401);
   });
@@ -79,7 +87,7 @@ describe("GET /products", () => {
 
     const res = await api.get("/products");
     expect(res.status).toBe(200);
-    expect(res.body.map((p: { sku: string }) => p.sku)).toEqual(["BLT-1", "NUT-1"]);
+    expect(res.body.map((p: { sku: string }) => p.sku)).toEqual(["blt-1", "nut-1"]);
   });
 
   it("gives 401 without a Session", async () => {

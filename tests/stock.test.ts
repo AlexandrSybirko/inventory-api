@@ -103,9 +103,9 @@ describe("GET /stock", () => {
     const res = await api.get("/stock");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
-      { productId: expect.any(Number), sku: "A", name: "Anchor", unit: "pcs", quantity: 0 },
-      { productId: b, sku: "B", name: "bolt", unit: "pcs", quantity: 3 },
-      { productId: expect.any(Number), sku: "N", name: "Nut", unit: "pcs", quantity: 0 },
+      { productId: expect.any(Number), sku: "a", name: "Anchor", unit: "pcs", quantity: 0 },
+      { productId: b, sku: "b", name: "bolt", unit: "pcs", quantity: 3 },
+      { productId: expect.any(Number), sku: "n", name: "Nut", unit: "pcs", quantity: 0 },
     ]);
   });
 
