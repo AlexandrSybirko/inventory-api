@@ -1,33 +1,24 @@
-import { Router, type Request } from "express";
+import { Router } from "express";
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { employees } from "../db/schema.js";
+import { SESSION_COOKIE } from "./middleware.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 import {
   SESSION_TTL_SECONDS,
   createSession,
   deleteExpiredSessions,
-  findEmployeeByToken,
 } from "./sessions.js";
-
-export const SESSION_COOKIE = "session";
 
 // Used so unknown emails cost the same as wrong passwords.
 const dummyHash = await hashPassword("dummy-password-for-timing");
 
-export function readCookie(req: Request, name: string): string | undefined {
-  const header = req.headers.cookie;
-  if (!header) return undefined;
-  for (const part of header.split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=");
-  }
-  return undefined;
-}
-
+// Routes use full paths and routers are mounted at "/", so the route-walking
+// test can read each route's path without knowing mount prefixes.
+export const publicAuthRouter = Router();
 export const authRouter = Router();
 
-authRouter.post("/login", async (req, res) => {
+publicAuthRouter.post("/auth/login", async (req, res) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== "string" || typeof password !== "string") {
     res.status(401).json({ error: "invalid credentials" });
@@ -57,12 +48,6 @@ authRouter.post("/login", async (req, res) => {
   res.json({ id: employee.id, email: employee.email, name: employee.name });
 });
 
-authRouter.get("/me", (req, res) => {
-  const token = readCookie(req, SESSION_COOKIE);
-  const employee = token ? findEmployeeByToken(token) : undefined;
-  if (!employee) {
-    res.status(401).json({ error: "unauthorized" });
-    return;
-  }
-  res.json(employee);
+authRouter.get("/auth/me", (req, res) => {
+  res.json(req.employee);
 });
