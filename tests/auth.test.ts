@@ -114,3 +114,38 @@ describe("GET /auth/me", () => {
     expect(db.select().from(sessions).all()).toHaveLength(0);
   });
 });
+
+describe("POST /auth/logout", () => {
+  it("deletes the session row, clears the cookie and invalidates the token", async () => {
+    await seedEmployee();
+    const token = tokenFrom(await login());
+
+    const res = await request(app).post("/auth/logout").set("Cookie", `session=${token}`);
+
+    expect(res.status).toBe(204);
+    const cookie = (res.headers["set-cookie"] as unknown as string[])[0]!;
+    expect(cookie).toMatch(/^session=;/);
+    expect(cookie).toContain("Expires=Thu, 01 Jan 1970");
+    expect(db.select().from(sessions).all()).toHaveLength(0);
+    const me = await request(app).get("/auth/me").set("Cookie", `session=${token}`);
+    expect(me.status).toBe(401);
+  });
+
+  it("keeps the employee's other sessions valid", async () => {
+    await seedEmployee();
+    const first = tokenFrom(await login());
+    const second = tokenFrom(await login());
+
+    await request(app).post("/auth/logout").set("Cookie", `session=${first}`);
+
+    expect(db.select().from(sessions).all()).toHaveLength(1);
+    const me = await request(app).get("/auth/me").set("Cookie", `session=${second}`);
+    expect(me.status).toBe(200);
+  });
+
+  it("returns 401 without a valid session", async () => {
+    expect((await request(app).post("/auth/logout")).status).toBe(401);
+    const res = await request(app).post("/auth/logout").set("Cookie", "session=invented");
+    expect(res.status).toBe(401);
+  });
+});

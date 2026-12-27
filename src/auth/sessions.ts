@@ -27,6 +27,10 @@ export function deleteExpiredSessions(): void {
   db.delete(sessions).where(lte(sessions.expiresAt, new Date())).run();
 }
 
+export function deleteSession(token: string): void {
+  db.delete(sessions).where(eq(sessions.id, hashToken(token))).run();
+}
+
 export type AuthenticatedEmployee = { id: number; email: string; name: string };
 
 // Returns the Employee for a valid Session; deletes the row if it has expired.

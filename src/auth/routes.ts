@@ -2,12 +2,13 @@ import { Router } from "express";
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { employees } from "../db/schema.js";
-import { SESSION_COOKIE } from "./middleware.js";
+import { SESSION_COOKIE, readCookie } from "./middleware.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 import {
   SESSION_TTL_SECONDS,
   createSession,
   deleteExpiredSessions,
+  deleteSession,
 } from "./sessions.js";
 
 // Used so unknown emails cost the same as wrong passwords.
@@ -50,4 +51,16 @@ publicAuthRouter.post("/auth/login", async (req, res) => {
 
 authRouter.get("/auth/me", (req, res) => {
   res.json(req.employee);
+});
+
+authRouter.post("/auth/logout", (req, res) => {
+  // requireAuth has already verified the cookie holds a valid token.
+  deleteSession(readCookie(req, SESSION_COOKIE)!);
+  res.clearCookie(SESSION_COOKIE, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+  });
+  res.status(204).end();
 });
