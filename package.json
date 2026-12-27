@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "employee:create": "tsx src/scripts/employee-create.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
