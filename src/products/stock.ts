@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { movements, products } from "../db/schema.js";
+import { employees, movements, products } from "../db/schema.js";
 
 export const stockRouter = Router();
 
@@ -77,6 +77,38 @@ function recordMovement(kind: "receipt" | "writeoff") {
 
 stockRouter.post("/products/:id/receipts", recordMovement("receipt"));
 stockRouter.post("/products/:id/write-offs", recordMovement("writeoff"));
+
+// Full history of one Product, newest first (ids follow insertion order, so
+// Movements in the same millisecond stay stable). balanceAfter is a running
+// total over the same signed-quantity rule as Stock, computed on read.
+stockRouter.get("/products/:id/movements", (req, res) => {
+  const id = Number(req.params.id);
+  const product = Number.isInteger(id)
+    ? db.select({ id: products.id }).from(products).where(eq(products.id, id)).get()
+    : undefined;
+  if (!product) {
+    res.status(404).json({ error: "product not found" });
+    return;
+  }
+
+  const balanceAfter = sql<number>`sum(case ${movements.kind} when 'receipt' then ${movements.quantity} else -${movements.quantity} end) over (order by ${movements.id})`;
+  const rows = db
+    .select({
+      id: movements.id,
+      kind: movements.kind,
+      quantity: movements.quantity,
+      createdAt: movements.createdAt,
+      comment: movements.comment,
+      employee: { id: employees.id, name: employees.name, email: employees.email },
+      balanceAfter,
+    })
+    .from(movements)
+    .innerJoin(employees, eq(employees.id, movements.employeeId))
+    .where(eq(movements.productId, id))
+    .orderBy(desc(movements.id))
+    .all();
+  res.json(rows.map((r) => ({ ...r, quantity: r.quantity / SCALE, balanceAfter: r.balanceAfter / SCALE })));
+});
 
 stockRouter.get("/stock", (_req, res) => {
   const rows = db
