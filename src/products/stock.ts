@@ -19,7 +19,7 @@ function toThousandths(value: unknown): number | null {
 }
 
 function movementJson(m: typeof movements.$inferSelect) {
-  return { ...m, quantity: m.quantity / SCALE, createdAt: m.createdAt.getTime() };
+  return { ...m, quantity: m.quantity / SCALE, createdAt: m.createdAt };
 }
 
 stockRouter.post("/products/:id/receipts", (req, res) => {

@@ -44,7 +44,7 @@ describe("POST /products/:id/receipts", () => {
       employeeId: api.employeeId,
     });
     expect(typeof res.body.id).toBe("number");
-    expect(typeof res.body.createdAt).toBe("number");
+    expect(new Date(res.body.createdAt).toISOString()).toBe(res.body.createdAt);
   });
 
   it("allows a missing comment", async () => {
