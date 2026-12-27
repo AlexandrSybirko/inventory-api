@@ -2,6 +2,7 @@ import express from "express";
 import { requireAuth } from "./auth/middleware.js";
 import { authRouter, publicAuthRouter } from "./auth/routes.js";
 import { productsRouter } from "./products/routes.js";
+import { stockRouter } from "./products/stock.js";
 
 export const app = express();
 
@@ -18,3 +19,4 @@ app.use(requireAuth);
 
 app.use(authRouter);
 app.use(productsRouter);
+app.use(stockRouter);
